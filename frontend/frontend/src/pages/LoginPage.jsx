@@ -31,7 +31,7 @@ function LoginPage() {
         setLoading(true);
         setError('');
         try {
-            const res = await fetch('http://localhost:5000/api/auth/login', { // <-- 1. CHANGED
+            const res = await fetch('/api/auth/login', { // <-- 1. CHANGED
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
@@ -54,16 +54,17 @@ function LoginPage() {
             const data = await res.json(); // Now it's safe to parse JSON
 
             switch (data.role) {
-                case 'Student':
+                case 'student':
                     navigate('/student/dashboard');
                     break;
-                case 'TPO':
+                case 'tpo_admin':
                     navigate('/tpo/dashboard');
                     break;
-                case 'Recruiter':
+                case 'recruiter':
                     navigate('/recruiter/dashboard');
                     break;
                 default:
+                    console.warn(`Unknown role: ${data.role}, redirecting to home.`);
                     navigate('/');
             }
 

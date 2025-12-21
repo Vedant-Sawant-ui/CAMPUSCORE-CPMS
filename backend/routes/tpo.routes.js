@@ -7,7 +7,7 @@ import {
     getResultApprovals,
     updateJobStatus,
     updateResultStatus
-} from '../controllers/tpo.controller.js';
+} from '../controllers/tpo.controllers.js';
 // Note: The 'protect' and 'authorize' middleware are applied in server.js,
 // so we don't need to add them here again.
 

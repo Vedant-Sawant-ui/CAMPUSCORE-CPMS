@@ -15,7 +15,7 @@ const router = express.Router();
 // Apply protect middleware to all recruiter routes
 // Apply authorize middleware to ensure only 'Recruiter' role can access
 router.use(protect);
-router.use(authorize('Recruiter')); // Only users with the 'Recruiter' role
+router.use(authorize('recruiter')); // Only users with the 'Recruiter' role
 
 // --- Define Routes ---
 

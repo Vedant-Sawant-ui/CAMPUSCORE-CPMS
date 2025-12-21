@@ -5,17 +5,20 @@ import db from '../config/db.js';
 // ============================================
 export const getActiveJobs = async (req, res) => {
     try {
+        console.log("Fetching active jobs...");
         const query = `
             SELECT 
                 jp.*, 
                 c.name AS company_name
             FROM job_postings jp
             JOIN companies c ON jp.company_id = c.id
-            WHERE jp.status = 'active'
+            WHERE jp.status = 'open'
             ORDER BY jp.deadline ASC NULLS LAST, jp.created_at DESC;
         `;
         
         const result = await db.query(query);
+
+        console.log("Jobs found in DB:", result.rows.length);
         
         // Restructure to nest company info
         const jobs = result.rows.map(row => {
@@ -71,7 +74,7 @@ export const getStudentApplications = async (req, res) => {
                 jp.package,
                 jp.deadline,
                 c.name AS company_name
-            FROM applications a
+            FROM job_applications a
             JOIN job_postings jp ON a.job_id = jp.id
             JOIN companies c ON jp.company_id = c.id
             WHERE a.student_id = $1
@@ -112,10 +115,10 @@ export const applyToJob = async (req, res) => {
         const studentId = req.user.id;
         const { jobId } = req.params;
         
-        // Check if already applied
+        // 1. FIX: Change 'applications' to 'job_applications'
         const checkQuery = `
             SELECT id 
-            FROM applications 
+            FROM job_applications 
             WHERE student_id = $1 AND job_id = $2;
         `;
         const checkResult = await db.query(checkQuery, [studentId, jobId]);
@@ -124,9 +127,9 @@ export const applyToJob = async (req, res) => {
             return res.status(400).json({ message: "You have already applied to this job." });
         }
         
-        // Insert application
+        // 2. FIX: Change 'applications' to 'job_applications'
         const insertQuery = `
-            INSERT INTO applications (student_id, job_id, status, applied_on)
+            INSERT INTO job_applications (student_id, job_id, status, applied_on)
             VALUES ($1, $2, 'Applied', NOW())
             RETURNING *;
         `;

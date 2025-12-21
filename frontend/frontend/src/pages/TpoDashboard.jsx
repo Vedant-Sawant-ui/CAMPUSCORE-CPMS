@@ -13,22 +13,12 @@ import {
   Cell,
 } from "recharts";
 import { useNavigate } from "react-router-dom";
+import * as XLSX from 'xlsx'; // Ensure xlsx is installed: npm install xlsx
 
 // --- SVG Icons ---
 const icons = {
   dashboard: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
       <rect width="7" height="9" x="3" y="3" rx="1"></rect>
       <rect width="7" height="5" x="14" y="3" rx="1"></rect>
       <rect width="7" height="9" x="14" y="12" rx="1"></rect>
@@ -36,111 +26,51 @@ const icons = {
     </svg>
   ),
   students: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
       <circle cx="12" cy="7" r="4"></circle>
     </svg>
   ),
   companies: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
       <rect width="16" height="20" x="4" y="2" rx="2" ry="2"></rect>
       <path d="M9 22v-4h6v4"></path>
     </svg>
   ),
   approvals: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
       <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
       <polyline points="22 4 12 14.01 9 11.01"></polyline>
     </svg>
   ),
   logout: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-6 h-6"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
       <polyline points="16 17 21 12 16 7"></polyline>
       <line x1="21" y1="12" x2="9" y2="12"></line>
     </svg>
   ),
   menu: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-6 h-6"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
       <line x1="3" y1="12" x2="21" y2="12"></line>
       <line x1="3" y1="6" x2="21" y2="6"></line>
       <line x1="3" y1="18" x2="21" y2="18"></line>
     </svg>
   ),
   insights: (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-5 h-5"
-    >
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
       <path d="M3 3v18h18"></path>
       <path d="M7 14v-4"></path>
       <path d="M12 18v-8"></path>
       <path d="M17 12V8"></path>
     </svg>
   ),
+  bell: (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+    </svg>
+  )
 };
 
 // --- TPO Components ---
@@ -152,18 +82,7 @@ const TpoSidebar = ({ currentView, setView, isSidebarOpen, onLogout }) => (
     } md:translate-x-0 md:flex`}
   >
     <div className="flex items-center justify-center p-6 border-b border-slate-700">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="w-8 h-8 text-blue-400"
-      >
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-8 h-8 text-blue-400">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
       </svg>
       <span className="ml-3 text-2xl font-bold">CampusCore</span>
@@ -204,43 +123,82 @@ const TpoSidebar = ({ currentView, setView, isSidebarOpen, onLogout }) => (
   </aside>
 );
 
-const TpoHeader = ({ tpoName, toggleSidebar, onLogout }) => (
-  <header className="sticky top-0 z-20">
-    <div className="flex items-center justify-between p-4 h-16 glass-navbar">
-      <button
-        onClick={toggleSidebar}
-        className="md:hidden text-slate-600 hover:text-blue-600"
-      >
-        {icons.menu}
-      </button>
-      <div className="hidden md:block">
-        <h1 className="text-xl font-semibold text-slate-700">TPO Dashboard</h1>
-      </div>
-      <div className="flex items-center space-x-3">
-        <div className="w-10 h-10 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center font-bold text-lg">
-          {tpoName
-            ?.split(" ")
-            .map((n) => n[0])
-            .join("")
-            .substring(0, 2)
-            .toUpperCase() || "TPO"}
-        </div>
-        <div className="hidden md:block">
-          <div className="font-semibold text-slate-900">
-            {tpoName || "Loading..."}
-          </div>
-          <div className="text-sm text-slate-500">Placement Officer</div>
-        </div>
+const TpoHeader = ({ tpoName, notifications = [], toggleSidebar, onLogout }) => {
+  const [panelOpen, setPanelOpen] = useState(false);
+  const notificationRef = useRef(null);
+  
+  // Close panel when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+        setPanelOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Calculate unread (assuming backend sends 'is_read')
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  return (
+    <header className="sticky top-0 z-20">
+      <div className="flex items-center justify-between p-4 h-16 glass-navbar">
         <button
-          onClick={onLogout}
-          className="text-slate-500 hover:text-red-600 hidden md:inline-block transition-colors"
+          onClick={toggleSidebar}
+          className="md:hidden text-slate-600 hover:text-blue-600"
         >
-          {icons.logout}
+          {icons.menu}
         </button>
+        <div className="hidden md:block">
+          <h1 className="text-xl font-semibold text-slate-700">TPO Dashboard</h1>
+        </div>
+        <div className="flex items-center space-x-5">
+           {/* Notification Bell */}
+           <div className="relative" ref={notificationRef}>
+            <button onClick={() => setPanelOpen(!panelOpen)} className="text-slate-500 hover:text-blue-600 relative">
+              {icons.bell}
+              {unreadCount > 0 && <span className="absolute top-0 right-0 h-2.5 w-2.5 bg-red-500 rounded-full border-2 border-white"></span>}
+            </button>
+            {panelOpen && (
+              <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl overflow-hidden z-10 border border-gray-200">
+                <div className="py-2 px-4 border-b font-semibold bg-gray-50">Notifications</div>
+                <div className="divide-y max-h-80 overflow-y-auto">
+                  {notifications.length > 0 ? (
+                    notifications.map(n => (
+                      <div key={n.id} className={`p-3 text-sm text-slate-600 hover:bg-blue-50 ${!n.is_read ? 'bg-blue-50 font-medium' : ''}`}>
+                        <p className="text-slate-800 font-semibold text-xs">{n.title}</p>
+                        <p>{n.message}</p>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="p-4 text-sm text-slate-500 text-center">No notifications</div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-full bg-blue-200 text-blue-700 flex items-center justify-center font-bold text-lg">
+              {tpoName?.substring(0, 2).toUpperCase() || "TP"}
+            </div>
+            <div className="hidden md:block">
+              <div className="font-semibold text-slate-900">{tpoName || "Loading..."}</div>
+              <div className="text-sm text-slate-500">Placement Officer</div>
+            </div>
+            <button
+              onClick={onLogout}
+              className="text-slate-500 hover:text-red-600 hidden md:inline-block transition-colors"
+            >
+              {icons.logout}
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
-  </header>
-);
+    </header>
+  );
+};
 
 const TpoDashboardView = ({ dashboardStats }) => {
   if (!dashboardStats) {
@@ -260,7 +218,7 @@ const TpoDashboardView = ({ dashboardStats }) => {
   return (
     <div className="space-y-8">
       <h2 className="text-2xl font-bold text-slate-900">
-        IT Department Analytics
+        Placement Analytics
       </h2>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-xl shadow-md">
@@ -279,7 +237,7 @@ const TpoDashboardView = ({ dashboardStats }) => {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
         <div className="lg:col-span-3 bg-white p-6 rounded-xl shadow-md">
           <h3 className="text-lg font-semibold mb-4 text-slate-900">
-            Year-on-Year IT Placements
+            Year-on-Year Placements
           </h3>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={itYearOnYearPlacement}>
@@ -294,7 +252,7 @@ const TpoDashboardView = ({ dashboardStats }) => {
         </div>
         <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-md">
           <h3 className="text-lg font-semibold mb-4 text-slate-900">
-            Placement Status (IT)
+            Placement Status
           </h3>
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
@@ -327,7 +285,7 @@ const TpoDashboardView = ({ dashboardStats }) => {
   );
 };
 
-const StudentsView = ({ students, publishedResults }) => {
+const StudentsView = ({ students }) => {
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -340,14 +298,6 @@ const StudentsView = ({ students, publishedResults }) => {
       setSelectedStudent(filteredStudents[0]);
     }
   }, [filteredStudents, selectedStudent]);
-
-  const findStudentResult = (grId) => {
-    for (let res of publishedResults) {
-      const found = res.results.find((r) => r.studentId === grId);
-      if (found) return { ...found, drive: res.drive, company: res.company };
-    }
-    return null;
-  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 h-[85vh]">
@@ -425,43 +375,12 @@ const StudentsView = ({ students, publishedResults }) => {
                   Application Status
                 </h3>
                 <ul className="list-disc list-inside text-slate-600 text-sm space-y-1">
-                  {(selectedStudent.applications || []).map((app) => (
-                    <li key={app.company}>
+                  {(selectedStudent.applications || []).map((app, index) => (
+                    <li key={index}>
                       <strong>{app.company}:</strong> {app.status}
                     </li>
                   ))}
                 </ul>
-              </div>
-              <div>
-                <h3 className="font-semibold text-slate-800 mb-2">
-                  Placement Result (Published)
-                </h3>
-                <div>
-                  {(() => {
-                    const studentRes = findStudentResult(selectedStudent.grId);
-                    if (studentRes) {
-                      const color =
-                        studentRes.status === "Selected"
-                          ? "text-green-600"
-                          : studentRes.status === "Not Selected"
-                          ? "text-red-600"
-                          : "text-yellow-600";
-                      return (
-                        <p className={`${color} font-semibold`}>
-                          {studentRes.status}{" "}
-                          <span className="text-slate-500 text-sm">
-                            ({studentRes.company} — {studentRes.drive})
-                          </span>
-                        </p>
-                      );
-                    }
-                    return (
-                      <p className="text-slate-500">
-                        No published result available for this student.
-                      </p>
-                    );
-                  })()}
-                </div>
               </div>
             </div>
           </>
@@ -601,7 +520,6 @@ const ApprovalsView = ({
   onResultAction,
   handleExport,
 }) => {
-  // We only show requests that are still 'pending_approval'
   const pendingJobRequests = jobRequests.filter(
     (j) => j.status === "pending_approval"
   );
@@ -611,6 +529,7 @@ const ApprovalsView = ({
 
   return (
     <div className="space-y-8">
+      {/* Job Approvals */}
       <div className="bg-white p-6 rounded-xl shadow-md">
         <h2 className="text-lg font-semibold mb-4 text-slate-900">
           Pending Job Postings
@@ -651,6 +570,7 @@ const ApprovalsView = ({
         </div>
       </div>
 
+      {/* Result Approvals */}
       <div className="bg-white p-6 rounded-xl shadow-md">
         <h2 className="text-lg font-semibold mb-4 text-slate-900">
           Pending Placement Results
@@ -672,7 +592,7 @@ const ApprovalsView = ({
                       onClick={() => handleExport(req)}
                       className="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-700"
                     >
-                      Export to Excel
+                      Download Result File
                     </button>
                     <button
                       onClick={() => onResultAction(req.id, "approved")}
@@ -687,47 +607,6 @@ const ApprovalsView = ({
                       Reject
                     </button>
                   </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="bg-slate-50">
-                      <tr>
-                        <th className="p-2">Student Name</th>
-                        <th className="p-2">Student ID</th>
-                        <th className="p-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {req.results.map((res) => (
-                        <tr key={res.studentId} className="border-b">
-                          <td className="p-2 font-medium text-slate-800">
-                            {res.studentName}
-                          </td>
-                          <td className="p-2 text-slate-600">
-                            {res.studentId}
-                          </td>
-                          <td className="p-2 font-semibold">
-                            <span
-                              className={`${
-                                res.status === "Selected"
-                                  ? "text-green-600"
-                                  : res.status === "Not Selected"
-                                  ? "text-red-600"
-                                  : "text-yellow-600"
-                              }`}
-                            >
-                              {res.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <div className="mt-3">
-                  <span className="inline-block px-2 py-1 text-xs rounded bg-yellow-100 text-yellow-800">
-                    {req.status.toUpperCase()}
-                  </span>
                 </div>
               </div>
             ))
@@ -752,7 +631,7 @@ function TpoDashboard() {
   const [resultRequests, setResultRequests] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [students, setStudents] = useState([]);
-  const [publishedResults, setPublishedResults] = useState([]);
+  const [notifications, setNotifications] = useState([]); // <--- NEW: Notification State
 
   // --- Loading and Error State ---
   const [loading, setLoading] = useState(true);
@@ -765,18 +644,13 @@ function TpoDashboard() {
     setLoading(true);
     setError(null);
     try {
-      // Use your frontend's port (e.g., 3000 or 5173)
-      const API_BASE_URL = "http://localhost:5000/api";
-
       const results = await Promise.allSettled([
-        fetch(`${API_BASE_URL}/auth/me`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/tpo/dashboard`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/tpo/students`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/tpo/companies`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/tpo/approvals/jobs`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/tpo/approvals/results`, {
-          credentials: "include",
-        }),
+        fetch(`/api/auth/me`, { credentials: "include" }),
+        fetch(`/api/tpo/dashboard`, { credentials: "include" }),
+        fetch(`/api/tpo/students`, { credentials: "include" }),
+        fetch(`/api/tpo/companies`, { credentials: "include" }),
+        fetch(`/api/tpo/approvals/jobs`, { credentials: "include" }),
+        fetch(`/api/tpo/approvals/results`, { credentials: "include" }),
       ]);
 
       const [
@@ -820,12 +694,14 @@ function TpoDashboard() {
       if (resultsResult.status === "fulfilled" && resultsResult.value.ok) {
         const data = (await resultsResult.value.json()).results || [];
         setResultRequests(data);
-        setPublishedResults(
-          data.filter(
-            (r) => r.status === "approved" || r.status === "published"
-          )
-        );
       }
+
+      // 7. Get Notifications (New Fetch)
+      fetch('/api/notifications', { credentials: 'include' })
+          .then(res => res.json())
+          .then(data => setNotifications(data.notifications || []))
+          .catch(err => console.error("Notification Error:", err));
+
     } catch (err) {
       console.error(err);
       setError(err.message);
@@ -842,29 +718,17 @@ function TpoDashboard() {
     fetchAllData();
   }, [fetchAllData]);
 
-  // Load the xlsx library script dynamically
-  useEffect(() => {
-    const script = document.createElement("script");
-    script.src =
-      "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-    script.async = true;
-    document.body.appendChild(script);
-    return () => {
-      if (script.parentNode) script.parentNode.removeChild(script);
-    };
-  }, []);
-
   // --- Logout Handler ---
   const handleLogout = async () => {
     try {
-      await fetch("http://localhost:5000/api/auth/logout", {
+      await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
       });
     } catch (error) {
       console.error("Logout failed:", error);
     } finally {
-      navigate("/login"); // Navigate to login page
+      navigate("/login"); 
     }
   };
 
@@ -872,7 +736,7 @@ function TpoDashboard() {
   const onJobAction = async (id, status) => {
     try {
       const res = await fetch(
-        `http://localhost:5000/api/tpo/approvals/jobs/${id}`,
+        `/api/tpo/approvals/jobs/${id}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
@@ -893,12 +757,12 @@ function TpoDashboard() {
   const onResultAction = async (id, status) => {
     try {
       const res = await fetch(
-        `http://localhost:5000/api/tpo/approvals/results/${id}`,
+        `/api/tpo/approvals/results/${id}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ status }), // 'approved' or 'rejected'
+          body: JSON.stringify({ status }), 
         }
       );
       if (!res.ok) throw new Error("Failed to update result status");
@@ -912,28 +776,16 @@ function TpoDashboard() {
 
   // --- Export Handler ---
   const handleExport = (resultData) => {
-    if (!window.XLSX) {
-      alert(
-        "Excel export library is not available yet. Please wait a moment and try again."
-      );
-      return;
-    }
-    try {
-      const worksheet = window.XLSX.utils.json_to_sheet(resultData.results);
-      const workbook = window.XLSX.utils.book_new();
-      window.XLSX.utils.book_append_sheet(
-        workbook,
-        worksheet,
-        "Placement Results"
-      );
-      const fileName = `${(resultData.company || "results").replace(
-        /\s+/g,
-        "_"
-      )}_${(resultData.drive || "").replace(/\s+/g, "_")}_Results.xlsx`;
-      window.XLSX.writeFile(workbook, fileName);
-    } catch (err) {
-      console.error(err);
-      alert("Export failed. Check console for details.");
+    if (resultData.results_file_url) {
+      // Create a direct link to the file on the backend
+      const link = document.createElement('a');
+      link.href = resultData.results_file_url;
+      link.setAttribute('download', ''); // Force download
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      alert("No results file available.");
     }
   };
 
@@ -955,12 +807,7 @@ function TpoDashboard() {
 
     switch (currentView) {
       case "students":
-        return (
-          <StudentsView
-            students={students}
-            publishedResults={publishedResults}
-          />
-        );
+        return <StudentsView students={students} />;
       case "companies":
         return <CompaniesView companies={companies} />;
       case "approvals":
@@ -978,24 +825,14 @@ function TpoDashboard() {
           <div className="bg-white p-6 rounded-xl shadow-md">
             <h2 className="text-xl font-bold">Company Insights</h2>
             <p className="text-slate-600 mt-3">
-              Aggregated view for TPO: total companies{" "}
-              <strong>{companies.length}</strong>, total jobs posted:{" "}
-              <strong>
-                {companies.reduce((s, c) => s + (c.jobsPosted || 0), 0)}
-              </strong>
-              , total hires:{" "}
-              <strong>
-                {companies.reduce((s, c) => s + (c.hires || 0), 0)}
-              </strong>
-              .
+              Aggregated view: total companies <strong>{companies.length}</strong>.
             </p>
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
               {companies.map((c) => (
                 <div key={c.id} className="p-3 border rounded-lg">
                   <div className="font-semibold">{c.name}</div>
                   <div className="text-sm text-slate-500">
-                    Avg: {c.averagePackage} • High: {c.highestPackage} • Low:{" "}
-                    {c.lowestPackage}
+                    Avg: {c.averagePackage} • Jobs: {c.jobsPosted}
                   </div>
                 </div>
               ))}
@@ -1029,6 +866,7 @@ function TpoDashboard() {
         <div className="flex-1 flex flex-col overflow-hidden">
           <TpoHeader
             tpoName={tpoName}
+            notifications={notifications} // Pass real notifications
             toggleSidebar={() => setSidebarOpen((prev) => !prev)}
             onLogout={handleLogout}
           />

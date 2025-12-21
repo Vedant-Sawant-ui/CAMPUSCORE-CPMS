@@ -46,9 +46,9 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // --- 4. API Routes---
 app.use('/api/auth', authRoutes);
-app.use('/api/student', protect, authorize('Student'), studentRoutes);
-app.use('/api/recruiter', protect, authorize('Recruiter'), recruiterRoutes);
-app.use('/api/tpo', protect, authorize('TPO'), tpoRoutes);
+app.use('/api/student', protect, authorize('student'), studentRoutes);
+app.use('/api/recruiter', protect, authorize('recruiter'), recruiterRoutes);
+app.use('/api/tpo', protect, authorize('tpo_admin'), tpoRoutes);
 
 // --- (NEW) Added Missing General Routes ---
 // This fixes the 404 error for /api/jobs and /api/announcements

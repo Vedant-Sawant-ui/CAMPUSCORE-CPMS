@@ -6,40 +6,50 @@ import db from "../config/db.js";
 // ============================================
 export const getTpoDashboard = async (req, res) => {
     try {
-        // 1. Get Student Counts
-        // --- FIX: Changed 'applications' to 'job_applications' ---
+        // 1. Student Counts (Total vs Placed)
+        // Uses lowercase 'student' and 'Selected' status
         const studentQuery = `
             SELECT 
-                (SELECT COUNT(*) FROM users WHERE role = 'Student') AS total,
+                (SELECT COUNT(*) FROM users WHERE role = 'student') AS total,
                 (SELECT COUNT(DISTINCT student_id) FROM job_applications WHERE status = 'Selected') AS placed
         `;
         const studentResult = await db.query(studentQuery);
         const totalStudents = parseInt(studentResult.rows[0].total) || 0;
         const placedStudents = parseInt(studentResult.rows[0].placed) || 0;
 
-        // 2. Get Approval Counts
+        // 2. Approval Counts
         const jobApprovalQuery = "SELECT COUNT(*) FROM job_postings WHERE status = 'pending_approval'";
         const resultApprovalQuery = "SELECT COUNT(*) FROM placement_results WHERE status = 'pending_approval'";
         
         const jobApprovalResult = await db.query(jobApprovalQuery);
         const resultApprovalResult = await db.query(resultApprovalQuery);
 
-        // 3. Mock Year-on-Year Data
-        const yearOnYearData = [
-            { year: '2020', placed: 180 },
-            { year: '2021', placed: 200 },
-            { year: '2022', placed: 220 },
-            { year: '2023', placed: 210 },
-            { year: '2024', placed: 240 },
-            { year: '2025', placed: placedStudents }, 
-        ];
+        // 3. Real Year-on-Year Data (Based on Batch/Year of Passing)
+        // Groups placed students by their passing year from student_qualifications
+        const yearQuery = `
+            SELECT 
+                sq.year_of_passing::text as year, 
+                COUNT(DISTINCT ja.student_id)::int as placed
+            FROM job_applications ja
+            JOIN student_qualifications sq ON ja.student_id = sq.student_id
+            WHERE ja.status = 'Selected' AND sq.level = 'Engg' -- Assuming 'Engg' is the highest qual
+            GROUP BY sq.year_of_passing
+            ORDER BY sq.year_of_passing ASC
+            LIMIT 5;
+        `;
+        const yearResult = await db.query(yearQuery);
+        
+        // If no data exists, provide a safe default for the chart to render
+        const yearOnYearData = yearResult.rows.length > 0 
+            ? yearResult.rows 
+            : [{ year: new Date().getFullYear().toString(), placed: 0 }];
 
         // 4. Send combined response
         res.status(200).json({
             itDepartmentStats: {
                 total: totalStudents,
                 placed: placedStudents,
-                unplaced: totalStudents - placedStudents,
+                unplaced: Math.max(0, totalStudents - placedStudents),
             },
             approvalCounts: {
                 jobs: parseInt(jobApprovalResult.rows[0].count) || 0,
@@ -55,11 +65,12 @@ export const getTpoDashboard = async (req, res) => {
 };
 
 // ============================================
-// GET TPO STUDENT LIST
+// GET TPO STUDENT LIST (With Real Applications)
 // GET /api/tpo/students
 // ============================================
 export const getTpoStudents = async (req, res) => {
     try {
+        // Fetches student details AND aggregates their applications into a JSON array
         const query = `
             SELECT 
                 u.id, 
@@ -69,23 +80,25 @@ export const getTpoStudents = async (req, res) => {
                 sp.course, 
                 sp.phone, 
                 sp.cgpa, 
-                sp.skills
+                sp.skills,
+                COALESCE(
+                    (
+                        SELECT json_agg(json_build_object('company', c.name, 'status', ja.status))
+                        FROM job_applications ja
+                        JOIN job_postings jp ON ja.job_id = jp.id
+                        JOIN companies c ON jp.company_id = c.id
+                        WHERE ja.student_id = u.id
+                    ), 
+                    '[]'
+                ) AS applications
             FROM users u
             JOIN student_profiles sp ON u.id = sp.user_id
-            WHERE u.role = 'Student'
+            WHERE u.role = 'student'
             ORDER BY sp.gr_no;
         `;
         const result = await db.query(query);
         
-        // Mocking applications for the student view as that's complex
-        const students = result.rows.map(student => ({
-            ...student,
-            applications: [
-                { company: 'Mock Company', status: 'Interview Scheduled' }
-            ]
-        }));
-        
-        res.status(200).json({ students });
+        res.status(200).json({ students: result.rows });
     } catch (error) {
         console.error("Error fetching TPO students:", error);
         res.status(500).json({ message: "Server error fetching students." });
@@ -93,37 +106,36 @@ export const getTpoStudents = async (req, res) => {
 };
 
 // ============================================
-// GET TPO COMPANY LIST
+// GET TPO COMPANY LIST (Real Stats)
 // GET /api/tpo/companies
 // ============================================
 export const getTpoCompanies = async (req, res) => {
     try {
-        // --- FIX: Changed 'applications' to 'job_applications' ---
+        // Calculates stats from job_postings and job_applications
+        // NOTE: Extracting numbers from 'package' string (e.g. '12 LPA') using regex
         const query = `
             SELECT 
                 c.id,
                 c.name,
                 c.description,
-                c.name AS logo, 
-                COALESCE(job_stats.jobsPosted, 0) AS "jobsPosted",
-                COALESCE(hire_stats.hires, 0) AS "hires",
-                '8.0 LPA' AS "highestPackage",
-                '4.5 LPA' AS "averagePackage",
-                '3.2 LPA' AS "lowestPackage",
-                ARRAY['System Engineer', 'Cloud Practitioner'] AS "recentJobs"
+                substring(c.name, 1, 2) AS logo, 
+                COUNT(DISTINCT jp.id)::int AS "jobsPosted",
+                COUNT(DISTINCT CASE WHEN ja.status = 'Selected' THEN ja.id END)::int AS "hires",
+                
+                -- Package calculations (Extract numbers from strings like "12 LPA")
+                COALESCE(MAX((substring(jp.package FROM '[0-9]+\.?[0-9]*')::numeric)), 0) || ' LPA' AS "highestPackage",
+                COALESCE(ROUND(AVG((substring(jp.package FROM '[0-9]+\.?[0-9]*')::numeric)), 1), 0) || ' LPA' AS "averagePackage",
+                COALESCE(MIN((substring(jp.package FROM '[0-9]+\.?[0-9]*')::numeric)), 0) || ' LPA' AS "lowestPackage",
+                
+                -- Aggregating recent job titles
+                COALESCE(
+                    ARRAY_AGG(DISTINCT jp.title) FILTER (WHERE jp.created_at > NOW() - INTERVAL '3 months'), 
+                    ARRAY[]::text[]
+                ) AS "recentJobs"
             FROM companies c
-            LEFT JOIN (
-                SELECT company_id, COUNT(*) as jobsPosted
-                FROM job_postings
-                GROUP BY company_id
-            ) job_stats ON c.id = job_stats.company_id
-            LEFT JOIN (
-                SELECT jp.company_id, COUNT(a.id) as hires
-                FROM job_applications a 
-                JOIN job_postings jp ON a.job_id = jp.id
-                WHERE a.status = 'Selected'
-                GROUP BY jp.company_id
-            ) hire_stats ON c.id = hire_stats.company_id
+            LEFT JOIN job_postings jp ON c.id = jp.company_id
+            LEFT JOIN job_applications ja ON jp.id = ja.job_id
+            GROUP BY c.id
             ORDER BY c.name;
         `;
         const result = await db.query(query);
@@ -182,14 +194,13 @@ export const getResultApprovals = async (req, res) => {
         `;
         const result = await db.query(query);
 
-        // MOCKING the student list to match your frontend, as your DB only stores a file
+        // Note: We cannot show the list of students here because the Recruiter 
+        // only uploaded a File (Excel/PDF). The database does not know which 
+        // specific students are inside that file until the TPO downloads and reads it.
+        // We return an empty results array to prevent frontend errors.
         const pendingResults = result.rows.map(row => ({
             ...row,
-            results: [
-                { studentName: 'Priya Patel', studentId: 'GR20210002', status: 'Selected' },
-                { studentName: 'Rohan Verma', studentId: 'GR20210005', status: 'Next Round (HR)' },
-                { studentName: 'Alisha Singh', studentId: 'GR20210012', status: 'Not Selected' },
-            ]
+            results: [] // Empty because data is in the file_url, not in DB rows yet
         }));
         
         res.status(200).json({ results: pendingResults });
@@ -208,8 +219,7 @@ export const updateJobStatus = async (req, res) => {
     const { status } = req.body; // 'approved' or 'rejected'
     const tpoId = req.user.id;
 
-    // Convert frontend status 'approved' to DB status 'open'
-    // Your SQL schema uses 'open', not 'approved'
+    // Map 'approved' to DB status 'open'
     const newStatus = (status === 'approved') ? 'open' : 'rejected';
 
     try {
@@ -247,7 +257,6 @@ export const updateResultStatus = async (req, res) => {
     const { status } = req.body; // 'approved' or 'rejected'
     const tpoId = req.user.id;
 
-    // Status 'approved' or 'rejected' matches DB enum
     try {
         const query = `
             UPDATE placement_results 

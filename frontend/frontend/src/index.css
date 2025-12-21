@@ -1,16 +1,23 @@
-/* 1. Google Font Import - MUST be at the top */
+/* 1. Import Google Font */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 
-/* 2. Main Tailwind Import for v4+ */
+/* 2. Initialize Tailwind v4 */
 @import "tailwindcss";
 
-/* 3. Custom Base Styles */
+/* 3. Define Custom Theme (Moved from tailwind.config.js) */
+@theme {
+  /* This creates the utility 'font-poppins' */
+  --font-poppins: 'Poppins', sans-serif;
+}
+
+/* 4. Base Styles */
 @layer base {
     html {
         scroll-behavior: smooth;
     }
     body {
-        font-family: 'Poppins', sans-serif;
+        /* Apply the custom font variable we defined above */
+        font-family: var(--font-poppins);
         @apply bg-white text-slate-700;
     }
 }

@@ -32,7 +32,7 @@ function Navbar() {
               <a href="#faq" className="block text-slate-700 hover:text-blue-600">FAQ</a>
               <div className="flex flex-col space-y-2 pt-2">
                  <Link to="/login" className="w-full py-2 text-blue-600 font-semibold bg-white/70 border border-blue-200 rounded-full hover:bg-white">Login</Link>
-                 <Link to="/signuo" className="w-full py-2 text-white font-semibold bg-blue-600 rounded-full hover:bg-blue-700">Sign Up</Link>
+                 <Link to="/signup" className="w-full py-2 text-white font-semibold bg-blue-600 rounded-full hover:bg-blue-700">Sign Up</Link>
               </div>
           </div>
         </header>
