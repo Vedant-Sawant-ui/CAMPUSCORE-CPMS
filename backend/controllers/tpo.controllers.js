@@ -7,11 +7,10 @@ import db from "../config/db.js";
 export const getTpoDashboard = async (req, res) => {
     try {
         // 1. Student Counts (Total vs Placed)
-        // Uses lowercase 'student' and 'Selected' status
         const studentQuery = `
             SELECT 
                 (SELECT COUNT(*) FROM users WHERE role = 'student') AS total,
-                (SELECT COUNT(DISTINCT student_id) FROM job_applications WHERE status = 'Selected') AS placed
+                (SELECT COUNT(DISTINCT student_id) FROM job_applications WHERE status = 'OFFER_ACCEPTED') AS placed
         `;
         const studentResult = await db.query(studentQuery);
         const totalStudents = parseInt(studentResult.rows[0].total) || 0;
@@ -32,7 +31,7 @@ export const getTpoDashboard = async (req, res) => {
                 COUNT(DISTINCT ja.student_id)::int as placed
             FROM job_applications ja
             JOIN student_qualifications sq ON ja.student_id = sq.student_id
-            WHERE ja.status = 'Selected' AND sq.level = 'Engg' -- Assuming 'Engg' is the highest qual
+            WHERE ja.status = 'OFFER_ACCEPTED' AND sq.level = 'Engg' -- Assuming 'Engg' is the highest qual
             GROUP BY sq.year_of_passing
             ORDER BY sq.year_of_passing ASC
             LIMIT 5;
@@ -120,7 +119,7 @@ export const getTpoCompanies = async (req, res) => {
                 c.description,
                 substring(c.name, 1, 2) AS logo, 
                 COUNT(DISTINCT jp.id)::int AS "jobsPosted",
-                COUNT(DISTINCT CASE WHEN ja.status = 'Selected' THEN ja.id END)::int AS "hires",
+                COUNT(DISTINCT CASE WHEN ja.status = 'OFFER_ACCEPTED' THEN ja.id END)::int AS "hires",
                 
                 -- Package calculations (Extract numbers from strings like "12 LPA")
                 COALESCE(MAX((substring(jp.package FROM '[0-9]+\.?[0-9]*')::numeric)), 0) || ' LPA' AS "highestPackage",

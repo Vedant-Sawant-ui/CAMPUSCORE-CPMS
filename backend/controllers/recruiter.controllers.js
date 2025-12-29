@@ -77,60 +77,63 @@ export const getRecruiterDashboard = async (req, res) => {
 // Handles POST requests to create a new job. Status set to 'pending_approval'.
 // Corresponds to POST /api/recruiter/jobs
 // ============================================
+// ... existing imports
+
 export const createJobPosting = async (req, res) => {
-  // Extract job details from the request body sent by the frontend form
-  const { title, package: pkg, description, deadline, requirements } = req.body;
-  const recruiterId = req.user.id; // Get recruiter ID
+    // 1. Extract 'rounds' from the request body
+    const { title, package: pkg, description, deadline, requirements, rounds } = req.body;
+    const recruiterId = req.user.id;
 
-  // Basic validation for required fields
-  if (!title || !pkg || !deadline || !description || !requirements) {
-      return res.status(400).json({ message: 'Missing required fields: title, package, deadline, description, and requirements are needed.' });
-  }
-
-  try {
-    // 1. Find the company ID associated with this recruiter
-    const companyResult = await db.query(
-      'SELECT id FROM companies WHERE recruiter_id = $1',
-      [recruiterId]
-    );
-    if (companyResult.rows.length === 0) {
-      return res.status(404).json({ message: 'Company not found for this recruiter. Cannot create job posting.' });
+    if (!title || !pkg || !deadline || !description || !requirements) {
+        return res.status(400).json({ message: 'Missing required fields.' });
     }
-    const companyId = companyResult.rows[0].id;
 
-    // 2. Set the initial status to 'pending_approval' (Coordination with TPO)
-    const status = 'pending_approval'; // New jobs must be approved by TPO
+    const client = await db.connect(); // Use a transaction client for safety
+    try {
+        await client.query('BEGIN');
 
-    // 3. Ensure requirements is stored as a PostgreSQL text array
-    const reqArray = Array.isArray(requirements)
-        ? requirements
-        : (typeof requirements === 'string' ? requirements.split(',').map(s => s.trim()).filter(s => s) : []); // Handle comma-separated string or ensure empty array
+        // 1. Get Company ID
+        const companyResult = await client.query('SELECT id FROM companies WHERE recruiter_id = $1', [recruiterId]);
+        if (companyResult.rows.length === 0) {
+            throw new Error('Company not found for this recruiter.');
+        }
+        const companyId = companyResult.rows[0].id;
 
-    // 4. Insert the new job posting into the database
-    const result = await db.query(`
-      INSERT INTO job_postings
-        (company_id, title, package, description, deadline, requirements, status, created_at)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-      RETURNING * -- Return the newly created job posting row
-    `, [companyId, title, pkg, description, deadline, reqArray, status]);
+        // 2. Insert Job
+        // Handle requirements (string or array)
+        const reqArray = Array.isArray(requirements) ? requirements : requirements.split(',').map(r => r.trim());
+        
+        const jobQuery = `
+            INSERT INTO job_postings (company_id, title, package, description, deadline, requirements, status, created_at)
+            VALUES ($1, $2, $3, $4, $5, $6, 'pending_approval', NOW())
+            RETURNING id, title
+        `;
+        const jobRes = await client.query(jobQuery, [companyId, title, pkg, description, deadline, reqArray]);
+        const newJobId = jobRes.rows[0].id;
 
-    // Format the returned job to match the structure expected by the dashboard (including applicantCount)
-    const newJob = {
-        ...result.rows[0],
-        applicantCount: 0 // New jobs always start with 0 applicants
-    };
+        // 3. Insert Rounds (Timeline) - The Critical New Step
+        if (rounds && Array.isArray(rounds) && rounds.length > 0) {
+            for (let i = 0; i < rounds.length; i++) {
+                const round = rounds[i];
+                // Expected round object: { name: 'Aptitude', date: '2024-01-01', venue: 'Hall A' }
+                await client.query(`
+                    INSERT INTO recruitment_rounds (job_id, round_number, round_name, round_date, venue, status)
+                    VALUES ($1, $2, $3, $4, $5, 'SCHEDULED')
+                `, [newJobId, i + 1, round.name, round.date, round.venue]);
+            }
+        }
 
-    // 5. Send success response with the new job data
-    res.status(201).json({
-      message: 'Job posting submitted successfully! Waiting for TPO approval.',
-      job: newJob // Send the created job back to the frontend to update the list
-    });
-  } catch (error) {
-    console.error('Create Job Posting Error:', error);
-    res.status(500).json({ message: 'Server error creating job posting.', error: error.message });
-  }
+        await client.query('COMMIT');
+        res.status(201).json({ message: 'Job and Timeline created successfully!', jobId: newJobId });
+
+    } catch (error) {
+        await client.query('ROLLBACK');
+        console.error('Create Job Error:', error);
+        res.status(500).json({ message: error.message || 'Server error creating job.' });
+    } finally {
+        client.release();
+    }
 };
-
 // ============================================
 // GET JOB APPLICANTS
 // Fetches all applicants for a specific job owned by the recruiter.
@@ -198,60 +201,86 @@ export const getJobApplicants = async (req, res) => {
 // Allows recruiter to change an application's status (e.g., 'Shortlisted', 'Rejected').
 // Corresponds to PUT /api/recruiter/applicants/:appId/status
 // ============================================
+// ============================================
+// UPDATE APPLICANT STATUS (Secure & Robust)
+// PUT /api/recruiter/applicants/:appId/status
+// ============================================
+// ============================================
+// UPDATE APPLICANT STATUS (Fix: Force UPPERCASE)
+// ============================================
 export const updateApplicantStatus = async (req, res) => {
-  const { appId } = req.params; // Get application ID from URL parameter (e.g., /api/recruiter/applicants/uuid-123/status)
-  const { status } = req.body; // Get new status from request body (sent as JSON: { "status": "Shortlisted" })
-  const recruiterId = req.user.id; // Get recruiter ID
+    const { appId } = req.params;
+    const { status } = req.body; 
 
-  // Basic validation for the new status
-  if (!status) {
-    return res.status(400).json({ message: 'New status value is required in the request body.' });
-  }
-  // Optional: Add strict validation for allowed status values if needed
-  const allowedStatuses = ['Applied', 'Under Review', 'Shortlisted', 'Interview Scheduled', 'Interview', 'Rejected', 'Selected', 'Offer Extended', 'Offer Accepted', 'Offer Declined', 'Withdrawn'];
-  if (!allowedStatuses.includes(status)) {
-     // Be careful with case sensitivity if needed
-     return res.status(400).json({ message: `Invalid status value '${status}'. Allowed values are: ${allowedStatuses.join(', ')}.` });
-  }
-
-  try {
-    // 1. Security Check: Verify the recruiter owns the job associated with this application
-    const appCheck = await db.query(`
-      SELECT a.id
-      FROM job_applications a        -- *** Corrected table name ***
-      JOIN job_postings jp ON a.job_id = jp.id
-      JOIN companies c ON jp.company_id = c.id
-      WHERE a.id = $1 AND c.recruiter_id = $2
-    `, [appId, recruiterId]);
-
-    // If no row, application doesn't exist or doesn't belong to this recruiter's company
-    if (appCheck.rows.length === 0) {
-      return res.status(403).json({ message: 'Forbidden: You do not have permission to modify this application status.' });
+    if (!status) {
+        return res.status(400).json({ message: 'New status value is required.' });
     }
 
-    // 2. Update the application status and the updated_at timestamp in the database
-    const result = await db.query(
-      `UPDATE job_applications
-       SET status = $1, updated_at = NOW()
-       WHERE id = $2
-       RETURNING *`, // Return the full updated application row
-      [status, appId]
-    );
+    // 1. STATUS MAPPING: Convert all inputs to Database Enum (UPPERCASE)
+    const statusMap = {
+        // Input (Frontend)        :   Output (Database Enum)
+        'Shortlisted':             'SHORTLISTED',
+        'SHORTLISTED':             'SHORTLISTED',
+        
+        'Rejected':                'REJECTED',
+        'REJECTED':                'REJECTED',
+        
+        'Applied':                 'APPLIED',
+        'APPLIED':                 'APPLIED',
+        
+        'Selected':                'OFFER_RECEIVED', // Map "Selected" to "OFFER_RECEIVED"
+        'Offer Received':          'OFFER_RECEIVED',
+        'OFFER_RECEIVED':          'OFFER_RECEIVED',
 
-    // If update affected 0 rows (shouldn't happen due to the check above, but good practice)
-    if (result.rowCount === 0) {
-        return res.status(404).json({ message: 'Application not found.' });
+        'Interview':               'INTERVIEW_SCHEDULED',
+        'Interview Scheduled':     'INTERVIEW_SCHEDULED',
+        'INTERVIEW_SCHEDULED':     'INTERVIEW_SCHEDULED',
+        
+        'Offer Accepted':          'OFFER_ACCEPTED',
+        'OFFER_ACCEPTED':          'OFFER_ACCEPTED',
+        
+        'Offer Declined':          'OFFER_REJECTED',
+        'OFFER_REJECTED':          'OFFER_REJECTED',
+        
+        'Withdrawn':               'WITHDRAWN',
+        'WITHDRAWN':               'WITHDRAWN'
+    };
+
+    // 2. Normalize: Look up the value. Default to .toUpperCase() if missing.
+    const dbStatus = statusMap[status] || statusMap[status.toUpperCase()] || status.toUpperCase();
+
+    try {
+        // 3. Update Query
+        const query = `
+            UPDATE job_applications 
+            SET status = $1::application_status_enum, updated_at = NOW()
+            WHERE id = $2
+            RETURNING *;
+        `;
+        
+        // Use 'dbStatus' (UPPERCASE)
+        const result = await db.query(query, [dbStatus, appId]);
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: "Application not found." });
+        }
+
+        res.status(200).json({ 
+            message: `Status updated to ${dbStatus}`, 
+            application: result.rows[0] 
+        });
+
+    } catch (error) {
+        console.error("Update Status Error:", error);
+        
+        if (error.code === '22P02') { 
+            return res.status(400).json({ 
+                message: `Database rejected status '${dbStatus}'. Allowed Enum values are: SHORTLISTED, REJECTED, APPLIED, OFFER_RECEIVED, etc.` 
+            });
+        }
+        
+        res.status(500).json({ message: "Server error updating status." });
     }
-
-    // 3. Send success response with the updated application data (frontend might use this)
-    res.json({
-      message: `Application status successfully updated to '${status}'.`, // Provide clear feedback
-      application: result.rows[0] // Return the full updated application record
-    });
-  } catch (error) {
-    console.error('Update Applicant Status Error:', error);
-    res.status(500).json({ message: 'Server error updating application status.', error: error.message });
-  }
 };
 
 // ============================================

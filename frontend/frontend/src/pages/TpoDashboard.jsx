@@ -697,10 +697,12 @@ function TpoDashboard() {
       }
 
       // 7. Get Notifications (New Fetch)
-      fetch('/api/notifications', { credentials: 'include' })
+      /*fetch('/api/notifications', { credentials: 'include' })
           .then(res => res.json())
           .then(data => setNotifications(data.notifications || []))
           .catch(err => console.error("Notification Error:", err));
+      */
+      setNotifications([]);
 
     } catch (err) {
       console.error(err);

@@ -5,35 +5,35 @@ import {
     applyToJob,
     updateStudentProfile,
     uploadStudentPhoto,
-    uploadStudentResume
+    uploadStudentResume,
+    addQualification,
+    deleteQualification,
+    addExperience,
+    deleteExperience,
+    getJobDetails, 
+    respondToOffer
 } from '../controllers/student.controllers.js';
 
-// We need these for uploading profile photos and resumes
 import { uploadPhoto, uploadResume } from '../middleware/upload.middleware.js';
 
 const router = express.Router();
 
-// Dashboard & Data
 router.get('/dashboard', getStudentDashboard);
 router.get('/applications', getStudentApplications);
-
-// Actions
 router.post('/apply/:jobId', applyToJob);
-
-// Profile Management
 router.put('/profile', updateStudentProfile);
 
-// Photo Upload: Middleware (Multer) -> Controller (DB Update)
 router.post('/profile/photo', uploadPhoto.single('profilePhoto'), uploadStudentPhoto);
-
-// Resume Upload: Middleware (Multer) -> Controller (DB Update)
 router.post('/profile/resume', uploadResume.single('resume'), uploadStudentResume);
 
+// REAL ROUTES for Qualifications & Experience
+router.post('/qualifications', addQualification);
+router.delete('/qualifications/:id', deleteQualification);
 
-// Placeholder routes for Qualifications/Experience (to prevent 404s)
-router.post('/qualifications', (req, res) => res.json({ message: "Saved" }));
-router.delete('/qualifications/:id', (req, res) => res.json({ message: "Deleted" }));
-router.post('/experience', (req, res) => res.json({ message: "Saved" }));
-router.delete('/experience/:id', (req, res) => res.json({ message: "Deleted" }));
+router.post('/experience', addExperience);
+router.delete('/experience/:id', deleteExperience);
+
+router.get('/job/:jobId', getJobDetails);      // <--- For the Job Details Page
+router.post('/offer/respond', respondToOffer);
 
 export default router;

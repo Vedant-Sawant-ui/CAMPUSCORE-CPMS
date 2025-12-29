@@ -74,25 +74,20 @@ export const applyToJob = async (req, res) => {
 // UPDATE Profile
 export const updateStudentProfile = async (req, res) => {
     const {
-        full_name, // From users table
-        middle_name, last_name, father_name, mother_name, // From profile table
-        dob, gender, nationality, differently_abled, category, // From profile table
-        phone, about_yourself, course, cgpa, skills, // From profile table
-        links // From links table
+        full_name, middle_name, last_name, father_name, mother_name,
+        dob, gender, nationality, differently_abled, category,
+        phone, about_yourself, course, cgpa, skills, links
     } = req.body;
     
     const userId = req.user.id;
 
     try {
-        await db.query('BEGIN'); // Start Transaction
+        await db.query('BEGIN');
 
-        // 1. Update Full Name in Users table
         if (full_name) {
             await db.query('UPDATE users SET full_name = $1 WHERE id = $2', [full_name, userId]);
         }
 
-        // 2. Update Student Profile Details
-        // We use COALESCE to keep existing values if new ones are null (optional, but safer)
         const profileQuery = `
             UPDATE student_profiles SET
                 middle_name = $1, last_name = $2, father_name = $3, mother_name = $4,
@@ -110,13 +105,11 @@ export const updateStudentProfile = async (req, res) => {
         
         await db.query(profileQuery, profileValues);
 
-        // 3. Update or Insert Links
         if (links) {
             const { portfolio_url, linkedin_url, github_url, other_url } = links;
             const linkCheck = await db.query('SELECT id FROM student_links WHERE student_id = $1', [userId]);
 
             if (linkCheck.rows.length > 0) {
-                // Update existing
                 await db.query(`
                     UPDATE student_links SET
                         portfolio_url = $1, linkedin_url = $2, github_url = $3, other_url = $4, updated_at = NOW()
@@ -124,7 +117,6 @@ export const updateStudentProfile = async (req, res) => {
                     [portfolio_url, linkedin_url, github_url, other_url, userId]
                 );
             } else {
-                // Insert new
                 await db.query(`
                     INSERT INTO student_links (student_id, portfolio_url, linkedin_url, github_url, other_url)
                     VALUES ($1, $2, $3, $4, $5)`,
@@ -133,11 +125,11 @@ export const updateStudentProfile = async (req, res) => {
             }
         }
 
-        await db.query('COMMIT'); // Commit Transaction
+        await db.query('COMMIT');
         res.json({ message: "Profile updated successfully" });
 
     } catch (error) {
-        await db.query('ROLLBACK'); // Fail safely
+        await db.query('ROLLBACK');
         console.error("Update Profile Error:", error);
         res.status(500).json({ message: "Error updating profile" });
     }
@@ -190,5 +182,164 @@ export const uploadStudentResume = async (req, res) => {
     } catch (error) {
         console.error("Resume Upload DB Error:", error);
         res.status(500).json({ message: "Error saving resume to database" });
+    }
+};
+
+export const addQualification = async (req, res) => {
+    const { level, school_college_name, board_university, score_type, score, year_of_passing } = req.body;
+    const userId = req.user.id;
+
+    try {
+        const query = `
+            INSERT INTO student_qualifications 
+            (student_id, level, school_college_name, board_university, score_type, score, year_of_passing)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING *
+        `;
+        const result = await db.query(query, [userId, level, school_college_name, board_university, score_type, score, year_of_passing]);
+        res.status(201).json(result.rows[0]);
+    } catch (error) {
+        console.error("Add Qual Error:", error);
+        res.status(500).json({ message: "Error adding qualification" });
+    }
+};
+
+export const deleteQualification = async (req, res) => {
+    const { id } = req.params;
+    const userId = req.user.id;
+    try {
+        await db.query('DELETE FROM student_qualifications WHERE id = $1 AND student_id = $2', [id, userId]);
+        res.json({ message: "Qualification deleted" });
+    } catch (error) {
+        res.status(500).json({ message: "Error deleting qualification" });
+    }
+};
+
+// --- NEW: Experience Controllers ---
+export const addExperience = async (req, res) => {
+    const { job_title, company_name, duration, description } = req.body;
+    const userId = req.user.id;
+
+    try {
+        const query = `
+            INSERT INTO student_experience 
+            (student_id, job_title, company_name, duration, description)
+            VALUES ($1, $2, $3, $4, $5)
+            RETURNING *
+        `;
+        const result = await db.query(query, [userId, job_title, company_name, duration, description]);
+        res.status(201).json(result.rows[0]);
+    } catch (error) {
+        console.error("Add Exp Error:", error);
+        // Fallback: If table doesn't exist, we can't save. 
+        res.status(500).json({ message: "Error adding experience (Ensure DB table 'student_experience' exists)" });
+    }
+};
+
+export const deleteExperience = async (req, res) => {
+    const { id } = req.params;
+    const userId = req.user.id;
+    try {
+        await db.query('DELETE FROM student_experience WHERE id = $1 AND student_id = $2', [id, userId]);
+        res.json({ message: "Experience deleted" });
+    } catch (error) {
+        res.status(500).json({ message: "Error deleting experience" });
+    }
+};
+
+// ... existing imports and code ...
+
+// =========================================================
+// NEW: GET SINGLE JOB DETAILS (With Timeline & Status)
+// =========================================================
+// ... existing imports and functions ...
+
+// =========================================================
+// NEW: GET SINGLE JOB DETAILS (With Timeline & Status)
+// =========================================================
+export const getJobDetails = async (req, res) => {
+    const { jobId } = req.params;
+    const studentId = req.user.id;
+
+    try {
+        // 1. Fetch Job Info + Company Info
+        const jobQuery = `
+            SELECT jp.*, c.name AS company_name, c.website_url 
+            FROM job_postings jp
+            JOIN companies c ON jp.company_id = c.id
+            WHERE jp.id = $1
+        `;
+        const jobRes = await db.query(jobQuery, [jobId]);
+
+        if (jobRes.rows.length === 0) {
+            return res.status(404).json({ message: "Job not found" });
+        }
+
+        // 2. Fetch Recruitment Timeline (Schedule)
+        const timelineQuery = `
+            SELECT * FROM recruitment_rounds 
+            WHERE job_id = $1 
+            ORDER BY round_number ASC
+        `;
+        const timelineRes = await db.query(timelineQuery, [jobId]);
+
+        // 3. Fetch Student's Application (to check status like 'OFFER_RECEIVED')
+        const appQuery = `
+            SELECT * FROM job_applications 
+            WHERE job_id = $1 AND student_id = $2
+        `;
+        const appRes = await db.query(appQuery, [jobId, studentId]);
+
+        res.status(200).json({
+            job: jobRes.rows[0],
+            timeline: timelineRes.rows,
+            application: appRes.rows[0] || null // null if they haven't applied
+        });
+
+    } catch (error) {
+        console.error("Error fetching job details:", error);
+        res.status(500).json({ message: "Server Error fetching job details" });
+    }
+};
+
+// =========================================================
+// NEW: RESPOND TO OFFER (Accept/Reject)
+// =========================================================
+export const respondToOffer = async (req, res) => {
+    const { applicationId, decision } = req.body; 
+    const studentId = req.user.id;
+
+    // Validate Input
+    if (!['ACCEPT', 'REJECT'].includes(decision)) {
+        return res.status(400).json({ message: "Invalid decision. Must be ACCEPT or REJECT." });
+    }
+
+    try {
+        const newStatus = decision === 'ACCEPT' ? 'OFFER_ACCEPTED' : 'OFFER_REJECTED';
+
+        // Update Status safely
+        const updateQuery = `
+            UPDATE job_applications 
+            SET status = $1, updated_at = NOW()
+            WHERE id = $2 AND student_id = $3 AND status = 'OFFER_RECEIVED'
+            RETURNING *
+        `;
+
+        const result = await db.query(updateQuery, [newStatus, applicationId, studentId]);
+
+        if (result.rows.length === 0) {
+            return res.status(400).json({ 
+                message: "Update failed. Application not found or you do not have a pending offer." 
+            });
+        }
+
+        res.status(200).json({ 
+            message: `Offer ${decision === 'ACCEPT' ? 'Accepted' : 'Rejected'} successfully`,
+            application: result.rows[0] 
+        });
+
+    } catch (error) {
+        console.error("Error responding to offer:", error);
+        res.status(500).json({ message: "Server Error processing offer response" });
     }
 };
